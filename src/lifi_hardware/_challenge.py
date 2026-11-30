@@ -440,7 +440,7 @@ def _wait(run, until, what):
 def run_test(send_symbol, receive_symbol, calibrate=None, symbols=None,
              runs=20, team=None, gain=None, integration_time=None,
              codebook=None, sentences=3, text=None, listen=False, messages=3,
-             simulate=False):
+             simulate=False, partner=None):
     """The test for Challenge 1: how many symbols get through without a mistake?
 
     With a ``codebook`` it is the test for Challenge 2 instead (since
@@ -456,7 +456,10 @@ def run_test(send_symbol, receive_symbol, calibrate=None, symbols=None,
     receiver no longer learns when a message begins or how long it is, and
     ``messages`` says how many messages one run sends (3 count). See
     _listen.py. ``simulate=True`` runs Challenge 3 without any device, with
-    a simulated LED and sensor inside this program.
+    a simulated LED and sensor inside this program. ``partner="team-07"``
+    (since 0.11.0) is the interop test of Challenge 3: this laptop sends or
+    receives, a laptop of the other team does the other part, and the
+    course server pairs the two teams.
 
     ``symbols`` is your alphabet, usually ``COLORS``: its names are the
     symbols. ``send_symbol(name)`` shows the symbol with that name.
@@ -497,7 +500,9 @@ def run_test(send_symbol, receive_symbol, calibrate=None, symbols=None,
         return run_listen_test(send_symbol, receive_symbol, calibrate, symbols,
                                codebook, messages=messages, team=team, gain=gain,
                                integration_time=integration_time, text=text,
-                               simulate=simulate)
+                               simulate=simulate, partner=partner)
+    if partner is not None:
+        raise TypeError("partner= works in Challenge 3, together with listen=True.")
     if simulate:
         raise TypeError("simulate=True works in Challenge 3, together with "
                         "listen=True.")

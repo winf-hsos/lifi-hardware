@@ -37,6 +37,13 @@ the measured symbol rate, every colour the LED showed during
 practice run with both devices on one laptop. ``simulate=True`` runs the
 whole thing without any device: a simulated LED shines into a simulated
 sensor inside this program. Both are practice runs that never count.
+
+``partner="team-07"`` (since 0.11.0) is the interop test: two teams, two
+laptops, one device on each. The sending laptop runs its team's own file,
+the receiving laptop a receiver its team built from the other team's
+specification, with the COLORS of that specification in the same order.
+Both name the other team, and the course server pairs them. Everything
+else runs as above.
 """
 
 from __future__ import annotations
@@ -78,7 +85,7 @@ class _Stopped(Exception):
 
 def run_listen_test(send_message, receive_message, calibrate, symbols, codebook,
                     messages=3, team=None, gain=None, integration_time=None,
-                    text=None, simulate=False):
+                    text=None, simulate=False, partner=None):
     """Challenge 3, called by run_test when it gets ``listen=True``."""
     if codebook is None:
         raise TypeError("Challenge 3 needs your CODEBOOK too: "
@@ -91,6 +98,14 @@ def run_listen_test(send_message, receive_message, calibrate, symbols, codebook,
         messages = len(texts)
     if not isinstance(messages, int) or not 1 <= messages <= 10:
         raise ValueError("messages has to be a whole number from 1 to 10.")
+    if partner is not None:
+        if not isinstance(partner, str) or not partner.strip():
+            raise TypeError('partner= is the name of the other team, as on the '
+                            'challenge board, for example partner="team-07".')
+        if texts or simulate:
+            raise TypeError("The interop test runs with messages from the course "
+                            "server and real devices: leave text= and simulate= "
+                            "out when you use partner=.")
 
     if simulate:
         from . import _simulate
@@ -106,6 +121,11 @@ def run_listen_test(send_message, receive_message, calibrate, symbols, codebook,
             "A run with your own text needs both devices on this laptop: it is a "
             "practice run without the course server. With two laptops, leave "
             "text= out.")
+    if partner is not None and role == "both":
+        raise RuntimeError(
+            "The interop test needs two laptops, one device on each: your team's "
+            "device on this laptop, the other team's device on theirs. Unplug "
+            "the second device here.")
     some_device = roles["sender"] or roles["receiver"]
 
     settings = {}
@@ -119,7 +139,7 @@ def run_listen_test(send_message, receive_message, calibrate, symbols, codebook,
 
     run = _start(role, labels, messages, team, some_device, settings,
                  c._alphabet(symbols, labels), w._codebook_id(codebook), texts,
-                 practice=simulate)
+                 practice=simulate, partner=partner)
     run.rgb = rgb
     if settings:
         print(f"Sensor of the receiver: gain {settings['gain']}x, "
@@ -137,7 +157,7 @@ def run_listen_test(send_message, receive_message, calibrate, symbols, codebook,
 # --- Starting ---------------------------------------------------------------------
 
 def _start(role, labels, messages, team, device, settings, alphabet, codebook_id,
-           texts=None, practice=False):
+           texts=None, practice=False, partner=None):
     """Asks the server for a new run of Challenge 3, or falls back to a
     practice run with both devices on this laptop."""
     rng = random.SystemRandom()
@@ -162,14 +182,23 @@ def _start(role, labels, messages, team, device, settings, alphabet, codebook_id
                 "team": team, "symbols": len(labels), "runs": messages,
                 "codebook_id": codebook_id, "alphabet": alphabet,
                 "join_id": secrets.token_urlsafe(12), **(settings or {})}
+            if partner is not None:
+                payload["partner"] = partner.strip()
             state = c._api("POST", "/api/runs/join", payload)
             run = c._Run(role, labels, messages, practice=False,
                          run_id=state["run_id"])
             run.total = state["total"]
+            run.interop = state.get("interop")
             note = (c._paint("counts", "green") if state["counted"] else
                     c._paint("does NOT count (devices not registered)", "yellow"))
-            print(f"Run for {c._paint(state['team'], 'bold')}: {messages} messages "
-                  f"with {len(labels)} colours, this run {note}.")
+            if run.interop:
+                print(f"Interop run: {c._paint(run.interop['sender'], 'bold')} sends "
+                      f"by its own protocol, {c._paint(run.interop['receiver'], 'bold')} "
+                      f"receives. {messages} messages with {len(labels)} colours, "
+                      f"this run {note}.")
+            else:
+                print(f"Run for {c._paint(state['team'], 'bold')}: {messages} "
+                      f"messages with {len(labels)} colours, this run {note}.")
             return run
         except (urllib.error.URLError, TimeoutError, OSError):
             pass
@@ -478,6 +507,11 @@ def _report(run):
     print(c._paint(line + ".", "bold", "green" if perfect else "red"))
     if not perfect:
         _hint(sequence, received)
+        if getattr(run, "interop", None):
+            print(c._paint("In the interop test, a mistake can sit in the "
+                           "specification as well as in the code. Compare the "
+                           "example in section 8 with what the receiver read, "
+                           "and ask the other team.", "yellow"))
     if run.practice:
         print(c._paint("This was a practice run; it does not count.", "yellow"))
     elif perfect and len(sequence) < 3:
