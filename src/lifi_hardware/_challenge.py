@@ -71,6 +71,8 @@ import sys
 import time
 import urllib.error
 import urllib.request
+
+from . import _https
 from typing import cast
 
 from . import _GAINS, _INTEGRATION_TIMES, LifiDevice, find_devices
@@ -267,7 +269,7 @@ def _api_once(method, path, body):
         _server() + path, method=method,
         data=None if body is None else json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=_TIMEOUT) as response:
+    with _https.urlopen(request, timeout=_TIMEOUT) as response:
         return json.loads(response.read().decode("utf-8"))
 
 
@@ -297,6 +299,9 @@ def _api(method, path, body=None):
             failure = error
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             failure = error
+            if _https.is_certificate_error(error):
+                # Asking again does not change a certificate (since 0.11.1)
+                raise
         if time.time() - started + pause > _RETRY_FOR:
             if isinstance(failure, urllib.error.HTTPError):
                 raise ServerError(f"the server answered {failure.code}") from None
@@ -576,6 +581,7 @@ def _alphabet(symbols, labels):
 
 def _start(role, labels, runs, team, device, settings=None, alphabet=None):
     """Asks the server for a new run, or falls back to a practice run."""
+    problem = None
     symbols = len(labels)
     if _server() is not None:
         try:
@@ -596,15 +602,17 @@ def _start(role, labels, runs, team, device, settings=None, alphabet=None):
             print(f"Run for {_paint(state['team'], 'bold')}: {symbols} symbols, "
                   f"{runs} runs, this run {note}.")
             return run
-        except (urllib.error.URLError, TimeoutError, OSError):
-            pass
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
+            problem = error
     if role != "both":
-        raise RuntimeError(
+        raise RuntimeError(_https.unreachable(
+            problem,
             "The course server cannot be reached. With two laptops, the server "
             "keeps the two in step, so this does not work offline. Check the "
-            "WLAN, or plug both devices into one laptop for a practice run.")
-    print(_paint("The course server cannot be reached: PRACTICE RUN, it does not count.",
-                 "yellow"))
+            "WLAN, or plug both devices into one laptop for a practice run."))
+    print(_paint(_https.unreachable(
+        problem, "The course server cannot be reached: PRACTICE RUN, it does "
+        "not count."), "yellow"))
     run = _Run(role, labels, runs, practice=True, run_id="practice")
     rng = random.SystemRandom()
     run.sequence = [rng.randrange(symbols) for _ in range(runs)]

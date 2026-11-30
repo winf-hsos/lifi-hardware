@@ -28,6 +28,8 @@ import re
 import sys
 import threading
 import urllib.request
+
+from . import _https
 from collections import deque
 
 DEFAULT_SERVER = "https://lifi.hsos.uber.space"
@@ -85,7 +87,7 @@ class Telemetry:
                 self.url, data=body,
                 headers={"Content-Type": "application/json"})
             try:
-                urllib.request.urlopen(request, timeout=_TIMEOUT).close()
+                _https.urlopen(request, timeout=_TIMEOUT).close()
             except Exception:
                 # Drop instead of waiting: the local file has everything
                 pass

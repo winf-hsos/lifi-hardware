@@ -56,6 +56,7 @@ import time
 import urllib.error
 
 from . import _challenge as c
+from . import _https
 from . import _word as w
 
 _LEAD = 1.5          # seconds between "ready" and the start in a practice run
@@ -160,6 +161,7 @@ def _start(role, labels, messages, team, device, settings, alphabet, codebook_id
            texts=None, practice=False, partner=None):
     """Asks the server for a new run of Challenge 3, or falls back to a
     practice run with both devices on this laptop."""
+    problem = None
     rng = random.SystemRandom()
 
     def local(note):
@@ -200,15 +202,17 @@ def _start(role, labels, messages, team, device, settings, alphabet, codebook_id
                 print(f"Run for {c._paint(state['team'], 'bold')}: {messages} "
                       f"messages with {len(labels)} colours, this run {note}.")
             return run
-        except (urllib.error.URLError, TimeoutError, OSError):
-            pass
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
+            problem = error
     if role != "both":
-        raise RuntimeError(
+        raise RuntimeError(_https.unreachable(
+            problem,
             "The course server cannot be reached. With two laptops, the server "
             "gives both the start, so this does not work offline. Check the "
-            "WLAN, or plug both devices into one laptop for a practice run.")
-    return local("The course server cannot be reached: PRACTICE RUN, it does not "
-                 "count.")
+            "WLAN, or plug both devices into one laptop for a practice run."))
+    return local(_https.unreachable(
+        problem, "The course server cannot be reached: PRACTICE RUN, it does "
+        "not count."))
 
 
 def _next_part(run, position, offset):

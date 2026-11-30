@@ -51,6 +51,7 @@ import time
 import urllib.error
 
 from . import _challenge as c
+from . import _https
 
 CHARSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ "   # every character a sentence can hold
 _HEARTBEAT = 2.0      # seconds between two signs of life during a long part
@@ -274,6 +275,7 @@ def _start(role, labels, sentences, team, device, settings, alphabet, codebook_i
     """Asks the server for a new run of Challenge 2, or falls back to a
     practice run with both devices on this laptop. With your own texts it
     does not ask the server at all."""
+    problem = None
     if texts:
         print(c._paint("Practice run with your own text: it does not count.",
                        "yellow"))
@@ -298,15 +300,17 @@ def _start(role, labels, sentences, team, device, settings, alphabet, codebook_i
             print(f"Run for {c._paint(state['team'], 'bold')}: {sentences} sentences "
                   f"with {len(labels)} colours, this run {note}.")
             return run
-        except (urllib.error.URLError, TimeoutError, OSError):
-            pass
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
+            problem = error
     if role != "both":
-        raise RuntimeError(
+        raise RuntimeError(_https.unreachable(
+            problem,
             "The course server cannot be reached. With two laptops, the server "
             "gives both the common start, so this does not work offline. Check "
-            "the WLAN, or plug both devices into one laptop for a practice run.")
-    print(c._paint("The course server cannot be reached: PRACTICE RUN, it does not "
-                   "count.", "yellow"))
+            "the WLAN, or plug both devices into one laptop for a practice run."))
+    print(c._paint(_https.unreachable(
+        problem, "The course server cannot be reached: PRACTICE RUN, it does "
+        "not count."), "yellow"))
     run = c._Run(role, labels, sentences, practice=True, run_id="practice")
     rng = random.SystemRandom()
     run.sequence = [" ".join(rng.choice(group) for group in _WORDS)
