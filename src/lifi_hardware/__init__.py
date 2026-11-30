@@ -65,7 +65,7 @@ from tinkerforge.bricklet_rgb_led_v2 import BrickletRGBLEDV2
 
 from ._telemetry import DEFAULT_SERVER, Telemetry, install_error_hook
 
-__version__ = "0.9.1"
+__version__ = "0.10.0"
 
 # Device identifiers used by Tinkerforge (device_identifier)
 _ID_RGB_LED = 2127               # RGB LED Bricklet 2.0
@@ -135,6 +135,7 @@ class Led:
         self.raw = raw           # the raw Tinkerforge object
         self._log = log
         self.uid = raw.uid_string
+        self.changes = 0         # how often the colour was set (Challenge 3 counts it)
 
     def set_color(self, r: int, g: int, b: int) -> None:
         """Sets the colour. The LED stays on until something else comes.
@@ -143,6 +144,7 @@ class Led:
         ``led.set_color(255, 0, 0)`` for red.
         """
         self.raw.set_rgb_value(r, g, b)
+        self.changes += 1
         self._log.write("set_color", r=r, g=g, b=b)
 
     def off(self) -> None:

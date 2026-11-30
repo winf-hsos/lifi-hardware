@@ -439,7 +439,8 @@ def _wait(run, until, what):
 
 def run_test(send_symbol, receive_symbol, calibrate=None, symbols=None,
              runs=20, team=None, gain=None, integration_time=None,
-             codebook=None, sentences=3, text=None):
+             codebook=None, sentences=3, text=None, listen=False, messages=3,
+             simulate=False):
     """The test for Challenge 1: how many symbols get through without a mistake?
 
     With a ``codebook`` it is the test for Challenge 2 instead (since
@@ -449,6 +450,13 @@ def run_test(send_symbol, receive_symbol, calibrate=None, symbols=None,
     ``text="HELLO WORLD"`` (since 0.9.1) sends your own text instead, as a
     quick practice run with both devices on one laptop that does not count;
     a list of texts sends one after the other.
+
+    With ``listen=True`` (since 0.10.0) it is the test for Challenge 3: the
+    first two arguments are ``send_message`` and ``receive_message``, the
+    receiver no longer learns when a message begins or how long it is, and
+    ``messages`` says how many messages one run sends (3 count). See
+    _listen.py. ``simulate=True`` runs Challenge 3 without any device, with
+    a simulated LED and sensor inside this program.
 
     ``symbols`` is your alphabet, usually ``COLORS``: its names are the
     symbols. ``send_symbol(name)`` shows the symbol with that name.
@@ -484,6 +492,15 @@ def run_test(send_symbol, receive_symbol, calibrate=None, symbols=None,
     if integration_time is not None and integration_time not in _INTEGRATION_TIMES:
         raise ValueError(f"There is no integration time of {integration_time} ms. "
                          f"Allowed: {sorted(_INTEGRATION_TIMES)}")
+    if listen:
+        from ._listen import run_listen_test
+        return run_listen_test(send_symbol, receive_symbol, calibrate, symbols,
+                               codebook, messages=messages, team=team, gain=gain,
+                               integration_time=integration_time, text=text,
+                               simulate=simulate)
+    if simulate:
+        raise TypeError("simulate=True works in Challenge 3, together with "
+                        "listen=True.")
     if codebook is not None:
         from ._word import run_word_test
         return run_word_test(send_symbol, receive_symbol, calibrate, symbols,
